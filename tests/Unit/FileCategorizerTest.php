@@ -183,6 +183,17 @@ final class FileCategorizerTest extends TestCase
         ]);
     }
 
+    public function testGroupDefinitionAffectsEveryOsInGroup(): void
+    {
+        $this->assertCategorized([
+            'os' => ['arista-mos', 'arista_eos'],
+            'os-files' => [
+                'resources/definitions/os_detection/groups/arista.yaml',
+                'resources/definitions/os_discovery/groups/arista.yaml',
+            ],
+        ]);
+    }
+
     public function testFullChecks(): void
     {
         $this->assertCategorized(['full-checks' => ['composer.lock']]);

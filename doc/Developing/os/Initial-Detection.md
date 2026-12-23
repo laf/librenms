@@ -63,7 +63,8 @@ discovery:
 ```
 
 `group`: it puts several operating systems into one group. For example,
-ios, nx-os, and iosxr are in the group `cisco`.
+ios, nx-os, and iosxr are in the group `cisco`. A group can have shared
+definitions, see [Group definitions](#group-definitions).
 
 `ports.ifXTable.broken_hardware`: a list of the models without ifXTable support.
 LibreNMS then ignores ifXTable on these models:
@@ -123,6 +124,47 @@ globally by default:
 discovery_modules:
      cisco-cef: true
      slas: true
+```
+
+##### Group definitions
+
+Put settings that every OS in a group shares in a group definition. Both files
+are optional, and the file name must match the `group` value exactly:
+
+- `resources/definitions/os_detection/groups/<group>.yaml` for detection settings
+- `resources/definitions/os_discovery/groups/<group>.yaml` for discovery
+
+LibreNMS loads the group definition first and merges the definition of the OS
+over it. User settings (`os.<os>.<setting>`) then override the detection
+settings. The more specific definition takes precedence:
+
+- Maps (keys such as `modules`, `sensors` and `temperature`) merge key by key.
+- Single values from the OS replace those of the group.
+- Lists (such as `over`, or the `data` entries of a sensor class) are combined,
+  with the entries of the OS first. An entry of the OS with the same `num_oid`,
+  `index` and `state_name` as a group entry replaces it. Identical entries
+  appear once. An OS cannot remove an entry of the group.
+
+A group definition applies to every OS in the group, so only add what is
+correct for all of them. Do not set `os`, `text`, `group` or `discovery` in a
+group detection definition. Each OS must still set its own `type`.
+
+For example, `resources/definitions/os_discovery/groups/acme.yaml`:
+
+```yaml
+modules:
+    os:
+        serial: ACME-MIB::serialNumber.0
+        version: ACME-MIB::softwareVersion.0
+```
+
+An OS with `group: acme` can then replace only the version in
+`resources/definitions/os_discovery/acme-switch.yaml`:
+
+```yaml
+modules:
+    os:
+        version: ACME-SWITCH-MIB::firmwareVersion.0
 ```
 
 ##### Discovery Logic

@@ -82,6 +82,55 @@ final class YamlSchemaTest extends TestCase
         $this->validateYamlFilesAgainstSchema(resource_path('definitions/os_discovery'), resource_path('definitions/schema/discovery_schema.json'));
     }
 
+    #[TestDox('OS group detection definitions')]
+    public function testOSGroupDetectionDefinitions(): void
+    {
+        // settings that identify a single OS must not be shared by a group
+        $osOnly = ['os' => 'group', 'text' => 'Group', 'discovery' => [['sysObjectID' => ['.1.3.6.1.4.1.1']]], 'group' => 'group'];
+        $schema = (object) ['$ref' => 'file://' . resource_path('definitions/schema/os_schema.json')];
+        $errors = [];
+
+        foreach ($this->listFiles(resource_path('definitions/os_detection/groups/*.yaml')) as $filename => $file) {
+            $definition = Yaml::parseFile($file);
+
+            foreach (array_keys(array_intersect_key($definition, $osOnly)) as $key) {
+                $errors[] = "Group $filename must not set '$key'";
+            }
+
+            // a group is a partial definition, fill in the settings the schema requires
+            $data = array_merge(['type' => 'network'], $definition, $osOnly);
+            $validator = new Validator;
+            $validator->validate($data, $schema, Constraint::CHECK_MODE_TYPE_CAST);
+            foreach ($validator->getErrors() as $error) {
+                $errors[] = "Group $filename [{$error['property']}] {$error['message']}";
+            }
+        }
+
+        $this->assertEmpty($errors, implode("\n", $errors));
+    }
+
+    public function testOSGroupDiscoveryDefinitionSchema(): void
+    {
+        $this->validateYamlFilesAgainstSchema(resource_path('definitions/os_discovery/groups'), resource_path('definitions/schema/discovery_schema.json'));
+    }
+
+    #[TestDox('OS group definitions are used by an OS')]
+    public function testOSGroupDefinitionsAreUsed(): void
+    {
+        $groups = [];
+        foreach ($this->listFiles(resource_path('definitions/os_detection/*.yaml')) as $file) {
+            $groups[] = Yaml::parseFile($file)['group'] ?? null;
+        }
+
+        $files = [
+            ...$this->listFiles(resource_path('definitions/os_detection/groups/*.yaml')),
+            ...$this->listFiles(resource_path('definitions/os_discovery/groups/*.yaml')),
+        ];
+        $groupNames = array_map(fn (string $file): string => basename($file, '.yaml'), array_values($files));
+
+        $this->assertSame([], array_values(array_diff($groupNames, $groups)), 'No OS belongs to these groups');
+    }
+
     private function validateYamlFilesAgainstSchema(string $dir, string $schema_file): void
     {
         $errors = [];

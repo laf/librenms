@@ -85,7 +85,8 @@ class CheckDeprecatedOsDefinitions implements Validation
 
         $prefilter = $this->prefilterPattern();
         $found = [];
-        foreach (glob("$this->directory/*.yaml") ?: [] as $file) {
+        $files = [...(glob("$this->directory/*.yaml") ?: []), ...(glob("$this->directory/groups/*.yaml") ?: [])];
+        foreach ($files as $file) {
             $contents = file_get_contents($file);
             if ($contents === false || ! preg_match($prefilter, $contents)) {
                 continue;

@@ -28,9 +28,11 @@ namespace LibreNMS\Util;
 
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
+use Symfony\Component\Yaml\Yaml;
 
 class FileCategorizer extends Categorizer
 {
+    private const string GROUPS_REGEX = '#^resources/definitions/os_(?:detection|discovery)/groups/(.+)\.yaml$#';
     private const string TESTS_REGEX = '#^tests/(snmpsim|data)/(([0-9a-z\-]+)(_[0-9a-z\-]+)?)(_[0-9a-z\-]+)?\.(json|snmprec)$#';
 
     public function __construct($items = [])
@@ -65,13 +67,14 @@ class FileCategorizer extends Categorizer
 
     public function categorize()
     {
-        // This can't be a normal addCategory() function since it returns multiple results
+        // These can't be normal addCategory() functions since they return multiple results
         $this->osFromMibs();
+        $this->osFromGroups();
         parent::categorize();
 
         // split out os
-        $this->categorized['os'] = array_unique(array_column($this->categorized['os-files'], 'os'));
-        $this->categorized['os-files'] = array_column($this->categorized['os-files'], 'file');
+        $this->categorized['os'] = array_values(array_unique(array_column($this->categorized['os-files'], 'os')));
+        $this->categorized['os-files'] = array_values(array_unique(array_column($this->categorized['os-files'], 'file')));
 
         // If we have more than 4 (arbitrary number) of OS' then blank them out
         // Unit tests may take longer to run in a loop so fall back to all.
@@ -128,8 +131,35 @@ class FileCategorizer extends Categorizer
         }
     }
 
+    /**
+     * A change to a group definition affects every OS in the group
+     */
+    private function osFromGroups(): void
+    {
+        $groupFiles = [];
+        foreach ($this->items as $file) {
+            if (preg_match(self::GROUPS_REGEX, (string) $file, $matches)) {
+                $groupFiles[$matches[1]][] = $file;
+            }
+        }
+
+        if (empty($groupFiles)) {
+            return;
+        }
+
+        foreach (glob('resources/definitions/os_detection/*.yaml') ?: [] as $definition) {
+            $group = Yaml::parseFile($definition)['group'] ?? '';
+            foreach ($groupFiles[$group] ?? [] as $file) {
+                $this->categorized['os-files'][] = ['os' => basename($definition, '.yaml'), 'file' => $file];
+            }
+        }
+    }
+
     private function osFromFile($file): string|array|null
     {
+        if (preg_match(self::GROUPS_REGEX, (string) $file)) {
+            return null; // handled by osFromGroups()
+        }
         if (Str::startsWith($file, 'resources/definitions/os_')) {
             return basename($file, '.yaml');
         }

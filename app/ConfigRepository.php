@@ -36,8 +36,8 @@ use Illuminate\Support\Str;
 use LibreNMS\DB\Eloquent;
 use LibreNMS\Util\Binaries;
 use LibreNMS\Util\Debug;
+use LibreNMS\Util\OsDefinition;
 use Log;
-use Symfony\Component\Yaml\Yaml;
 
 class ConfigRepository
 {
@@ -582,16 +582,13 @@ class ConfigRepository
     }
 
     /**
-     * Load all OS settings from yaml or cache
+     * Load all OS settings from yaml, merged over the settings of their OS group
      */
     private function loadAllOsDefinitions(): void
     {
-        $os_list = glob($this->get('install_dir') . '/resources/definitions/os_detection/*.yaml');
+        $definitions = OsDefinition::loadAllDetection($this->get('install_dir') . '/resources/definitions/os_detection');
 
-        foreach ($os_list as $yaml_file) {
-            $os = basename($yaml_file, '.yaml');
-            $os_def = Yaml::parse(file_get_contents($yaml_file));
-
+        foreach ($definitions as $os => $os_def) {
             $this->set("os.$os", $os_def);
         }
     }

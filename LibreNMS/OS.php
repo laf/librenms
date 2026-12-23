@@ -100,6 +100,7 @@ use LibreNMS\OS\Traits\YamlSensorDiscovery;
 use LibreNMS\OS\Traits\YamlStorageDiscovery;
 use LibreNMS\Polling\PerDeviceMethodResults;
 use LibreNMS\Util\ModuleList;
+use LibreNMS\Util\OsDefinition;
 use LibreNMS\Util\StringHelpers;
 use ReflectionClass;
 use Throwable;
@@ -702,10 +703,12 @@ class OS implements
     public function getDiscovery($module = null)
     {
         if (! array_key_exists('dynamic_discovery', $this->device)) {
-            $file = resource_path('definitions/os_discovery/' . $this->getName() . '.yaml');
-            if (file_exists($file)) {
-                $this->device['dynamic_discovery'] = \Symfony\Component\Yaml\Yaml::parse(file_get_contents($file));
-            }
+            $os = $this->getName();
+            $this->device['dynamic_discovery'] = OsDefinition::loadDiscovery(
+                resource_path('definitions/os_discovery'),
+                $os,
+                LibrenmsConfig::getOsSetting($os, 'group'),
+            );
         }
 
         if ($module) {
